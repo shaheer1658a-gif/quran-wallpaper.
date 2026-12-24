@@ -3,7 +3,19 @@
 set -euo pipefail
 APK="$1"; PKG=com.quranwallpaper.app; OUT=test-output
 mkdir -p "$OUT"
-trap 'adb exec-out screencap -p > "$OUT/last-screen.png" || true; adb logcat -d > "$OUT/logcat.txt" || true' EXIT
+diagnose() { # screenshots cannot always be downloaded, so print the useful facts in the log too
+  status=$?
+  adb exec-out screencap -p > "$OUT/last-screen.png" || true
+  adb logcat -d > "$OUT/logcat.txt" || true
+  [ "$status" = 0 ] && return 0
+  echo "----- text on screen -----"
+  adb shell uiautomator dump /sdcard/ui.xml || true
+  adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]\+"' || true
+  echo "----- app process -----"; adb shell pidof $PKG || echo "not running"
+  echo "----- errors -----"
+  grep -E "AndroidRuntime|FATAL|ReactNativeJS|QuranWallpaper|ANR in" "$OUT/logcat.txt" | head -80 || true
+}
+trap diagnose EXIT
 
 fail() { echo "FAIL: $1"; exit 1; }
 prefs() { adb shell cat /data/data/$PKG/shared_prefs/quran_wallpaper.xml 2>/dev/null || true; }
@@ -21,6 +33,7 @@ for text,a,b,c,d in re.findall(r"text=\"([^\"]*)\"[^>]*?bounds=\"\[(\d+),(\d+)\]
         print((int(a)+int(c))//2, (int(b)+int(d))//2); break
 ' "$1")
     if [ -n "$xy" ]; then adb shell input tap $xy; return 0; fi
+    adb shell input swipe 500 1600 500 1100 300   # scroll in case it is below the screen edge
     sleep 3
   done
   fail "button '$1' not found"
