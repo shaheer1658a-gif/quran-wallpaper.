@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# End-to-end check on an Android emulator that the real wallpaper changes, also with the app closed.
+set -euo pipefail
+APK="$1"; PKG=com.quranwallpaper.app; OUT=test-output
+mkdir -p "$OUT"
+trap 'adb exec-out screencap -p > "$OUT/last-screen.png" || true; adb logcat -d > "$OUT/logcat.txt" || true' EXIT
+
+fail() { echo "FAIL: $1"; exit 1; }
+prefs() { adb shell cat /data/data/$PKG/shared_prefs/quran_wallpaper.xml 2>/dev/null || true; }
+changes() { prefs | grep -o '[0-9]\{13\},[0-9]*:[0-9]*' | wc -l; }
+image_hash() { adb shell sha256sum /data/system/users/0/wallpaper | cut -d' ' -f1; }
+
+tap_text() { # taps the first element whose text contains $1
+  for _ in $(seq 30); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    xy=$(adb shell cat /sdcard/ui.xml | python3 -c '
+import re,sys
+want=sys.argv[1]
+for text,a,b,c,d in re.findall(r"text=\"([^\"]*)\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read()):
+    if want in text:
+        print((int(a)+int(c))//2, (int(b)+int(d))//2); break
+' "$1")
+    if [ -n "$xy" ]; then adb shell input tap $xy; return 0; fi
+    sleep 3
+  done
+  fail "button '$1' not found"
+}
+
+# Waits up to $2 seconds for the number of recorded changes to exceed $1.
+wait_for_change() {
+  for _ in $(seq $(($2 / 10))); do
+    [ "$(changes)" -gt "$1" ] && return 0
+    sleep 10
+  done
+  return 1
+}
+
+# Moves the clock to 90 seconds before the next full hour.
+near_next_hour() {
+  now=$(adb shell date +%s | tr -d '\r')
+  adb shell date "@$(( (now / 3600 + 1) * 3600 - 90 ))" >/dev/null
+}
+
+adb root && adb wait-for-device
+adb shell settings put global auto_time 0
+adb install -r "$APK"
+adb shell am start -n $PKG/.MainActivity
+tap_text "Set as wallpaper"
+wait_for_change 0 60 || fail "wallpaper was not set"
+echo "PASS: wallpaper set from the app"
+
+adb shell input keyevent KEYCODE_HOME
+adb shell am kill $PKG   # closes the app (not "force stop", which cancels alarms)
+sleep 5
+adb exec-out screencap -p > "$OUT/home-first.png"
+
+near_next_hour
+sleep 20
+before=$(changes); first=$(image_hash)
+adb shell dumpsys alarm | grep -q "$PKG" || fail "no alarm scheduled"
+# The inexact alarm may arrive up to 10 minutes after the hour.
+wait_for_change "$before" 780 || fail "no hourly change with the app closed"
+[ "$(image_hash)" != "$first" ] || fail "wallpaper image did not change"
+adb exec-out screencap -p > "$OUT/home-after-hour.png"
+echo "PASS: wallpaper changed on the hour with the app closed"
+
+adb reboot
+adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 5; done
+adb root && adb wait-for-device
+for _ in $(seq 30); do adb shell dumpsys alarm | grep -q "$PKG" && break; sleep 10; done
+adb shell dumpsys alarm | grep -q "$PKG" || fail "alarm not restored after reboot"
+echo "PASS: hourly alarm restored after reboot"
+prefs | tee "$OUT/prefs.xml"
