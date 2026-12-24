@@ -22,19 +22,31 @@ prefs() { adb shell cat /data/data/$PKG/shared_prefs/quran_wallpaper.xml 2>/dev/
 changes() { prefs | grep -o '[0-9]\{13\},[0-9]*:[0-9]*' | wc -l; }
 image_hash() { adb shell sha256sum /data/system/users/0/wallpaper | cut -d' ' -f1; }
 
-tap_text() { # taps the first element whose text contains $1
-  for _ in $(seq 30); do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-    xy=$(adb shell cat /sdcard/ui.xml | python3 -c '
+find_text() { # prints the centre of the first element whose text contains $1
+  adb shell cat /sdcard/ui.xml 2>/dev/null | python3 -c '
 import re,sys
 want=sys.argv[1]
 for text,a,b,c,d in re.findall(r"text=\"([^\"]*)\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read()):
     if want in text:
         print((int(a)+int(c))//2, (int(b)+int(d))//2); break
-' "$1")
+' "$1"
+}
+
+tap_text() { # taps the element whose text contains $1
+  for _ in $(seq 40); do
+    adb shell rm -f /sdcard/ui.xml
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    # The slow emulator's own system apps may raise "isn't responding": press Wait and look again.
+    if [ -n "$(find_text "isn't responding")" ]; then
+      wait_button=$(find_text "Wait")
+      [ -n "$wait_button" ] && adb shell input tap $wait_button
+      sleep 10
+      continue
+    fi
+    xy=$(find_text "$1")
     if [ -n "$xy" ]; then adb shell input tap $xy; return 0; fi
     adb shell input swipe 500 1600 500 1100 300   # scroll in case it is below the screen edge
-    sleep 3
+    sleep 5
   done
   fail "button '$1' not found"
 }
