@@ -13,7 +13,7 @@ With Expo instead: `npx eas-cli@latest build -p android --profile preview`.
 - Force-stopping the app stops changes until it is opened again. Some phone makers need battery set to "Unrestricted".
 
 ## Content
-- Arabic: Uthmani text from `quran-json` 3.1.2 (source QuranEnc.com, licence in the package: CC BY-SA 4.0). Open tanween marks are converted to standard Unicode; `scripts/build-data.py` checks all 6236 verses against a King Fahd Complex edition.
+- Arabic: Uthmani text from `quran-json` 3.1.2 (source QuranEnc.com, package metadata says CC BY 4.0 but its LICENSE file says CC BY-SA 4.0). Open tanween marks are converted to standard Unicode; `scripts/build-data.py` checks all 6236 verses against a King Fahd Complex edition.
 - English: Marmaduke Pickthall (Tanzil.net via fawazahmed0/quran-api).
 - Recitation: Al-Husary, streamed from everyayah.com on first play, then saved.
 - Verses over 600 characters are left out of the wallpaper rotation (they stay in the reader).

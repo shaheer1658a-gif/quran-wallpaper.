@@ -57,7 +57,7 @@ adb exec-out screencap -p > "$OUT/home-first.png"
 near_next_hour
 sleep 20
 before=$(changes); first=$(image_hash)
-adb shell dumpsys alarm | grep -q "$PKG" || fail "no alarm scheduled"
+adb shell dumpsys alarm | grep "$PKG" >/dev/null || fail "no alarm scheduled"
 # The inexact alarm may arrive up to 10 minutes after the hour.
 wait_for_change "$before" 780 || fail "no hourly change with the app closed"
 [ "$(image_hash)" != "$first" ] || fail "wallpaper image did not change"
@@ -68,7 +68,7 @@ adb reboot
 adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 5; done
 adb root && adb wait-for-device
-for _ in $(seq 30); do adb shell dumpsys alarm | grep -q "$PKG" && break; sleep 10; done
-adb shell dumpsys alarm | grep -q "$PKG" || fail "alarm not restored after reboot"
+for _ in $(seq 30); do adb shell dumpsys alarm | grep "$PKG" >/dev/null && break; sleep 10; done
+adb shell dumpsys alarm | grep "$PKG" >/dev/null || fail "alarm not restored after reboot"
 echo "PASS: hourly alarm restored after reboot"
 prefs | tee "$OUT/prefs.xml"
