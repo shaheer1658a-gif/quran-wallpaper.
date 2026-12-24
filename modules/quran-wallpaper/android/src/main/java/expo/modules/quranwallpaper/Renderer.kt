@@ -47,10 +47,11 @@ object Renderer {
       Paint(Paint.FILTER_BITMAP_FLAG))
     source.recycle()
 
-    val textWidth = (size.x * 0.80f).toInt()
-    // Leave room for the status bar, clock widgets and the dock.
-    val top = size.y * 0.13f
-    val bottom = size.y * 0.82f
+    // Home screens zoom the wallpaper (about 15% on Pixel) and put icons over its lower part,
+    // so the text stays in a narrower area in the upper-middle of the picture.
+    val textWidth = (size.x * 0.73f).toInt()
+    val top = size.y * 0.22f
+    val bottom = size.y * 0.60f
     val arabicFont = Typeface.createFromAsset(context.assets, "AmiriQuran.ttf")
     val showEnglish = settings["showTranslation"] as Boolean
     val reference = "${verse.surahName} ${verse.surah}:${verse.ayah}"
