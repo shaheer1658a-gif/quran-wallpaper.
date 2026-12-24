@@ -19,6 +19,8 @@ module.exports = {
       ['react-native-google-mobile-ads', { androidAppId: admobAppId }],
       ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false }],
       'expo-font',
+      // The release code shrinker must keep the database that the ad library (WorkManager) creates by name.
+      ['expo-build-properties', { android: { extraProguardRules: '-keep class * extends androidx.room.RoomDatabase { <init>(); }' } }],
     ],
   },
 };

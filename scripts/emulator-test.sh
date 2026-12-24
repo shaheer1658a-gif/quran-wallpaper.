@@ -56,8 +56,13 @@ near_next_hour() {
 
 adb root && adb wait-for-device
 adb shell settings put global auto_time 0
+sleep 90   # a freshly booted emulator is slow and can show "isn't responding" dialogs
+adb shell settings put global hide_error_dialogs 1
 adb install -r "$APK"
 adb shell am start -n $PKG/.MainActivity
+sleep 20
+adb shell pidof $PKG >/dev/null || fail "the app crashed on start"
+echo "PASS: app starts"
 tap_text "Set as wallpaper"
 wait_for_change 0 60 || fail "wallpaper was not set"
 echo "PASS: wallpaper set from the app"
