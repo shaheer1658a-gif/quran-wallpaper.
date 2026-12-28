@@ -30,7 +30,8 @@ object Renderer {
       .setIncludePad(true)
       .build()
 
-  fun render(context: Context, verse: Verse, hour: Long): Bitmap {
+  /** Draws one wallpaper. A null verse gives the plain background. */
+  fun render(context: Context, verse: Verse?, hour: Long, lock: Boolean, isDua: Boolean): Bitmap {
     val settings = Prefs.toMap(context)
     val size = screenSize(context)
     val bg = (settings["background"] as String).let {
@@ -46,15 +47,16 @@ object Renderer {
     canvas.drawBitmap(source, null, RectF(dx, dy, dx + source.width * scale, dy + source.height * scale),
       Paint(Paint.FILTER_BITMAP_FLAG))
     source.recycle()
+    if (verse == null) return bitmap
 
-    // Home screens zoom the wallpaper (about 15% on Pixel) and put icons over its lower part,
-    // so the text stays in a narrower area in the upper-middle of the picture.
-    val textWidth = (size.x * 0.73f).toInt()
-    val top = size.y * 0.22f
-    val bottom = size.y * 0.60f
+    // Home screens zoom the wallpaper and put icons over its lower part. The lock screen
+    // does not zoom, but has a large clock at the top.
+    val textWidth = (size.x * if (lock) 0.82f else 0.73f).toInt()
+    val top = size.y * if (lock) 0.34f else 0.22f
+    val bottom = size.y * if (lock) 0.80f else 0.60f
     val arabicFont = Typeface.createFromAsset(context.assets, "AmiriQuran.ttf")
     val showEnglish = settings["showTranslation"] as Boolean
-    val reference = "${verse.surahName} ${verse.surah}:${verse.ayah}"
+    val reference = (if (isDua) "Dua · " else "") + "${verse.surahName} ${verse.surah}:${verse.ayah}"
 
     var factor = (settings["textScale"] as Double).toFloat()
     var blocks: List<StaticLayout>

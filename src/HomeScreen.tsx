@@ -9,14 +9,14 @@ const time = (ms: number) => new Date(ms).toLocaleString();
 export function HomeScreen() {
   const { width, height } = useWindowDimensions();
   const [status, setStatus] = useState<Status | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [previews, setPreviews] = useState<[string, string] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       await Native.sync();
       setStatus(await Native.getStatus());
-      setPreview(await Native.renderPreview());
+      setPreviews([await Native.renderPreview('lock'), await Native.renderPreview('home')]);
     } catch (e) {
       setError(String(e));
     }
@@ -35,14 +35,28 @@ export function HomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{status?.reference ?? 'Verse of the hour'}</Text>
-      {preview && (
-        <Image
-          source={{ uri: preview }}
-          accessibilityLabel="Preview of this hour's wallpaper"
-          style={{ width: width * 0.6, height: width * 0.6 * (Math.max(width, height) / width), alignSelf: 'center', borderRadius: 16 }}
-          resizeMode="cover"
-        />
+      <Text style={styles.title}>Dua of this hour</Text>
+      {status && (
+        <View style={styles.card}>
+          <Text style={styles.arabic}>{status.dua.arabic}</Text>
+          <Text style={styles.text}>{status.dua.english}</Text>
+          <Text style={styles.dim}>{status.dua.reference}</Text>
+        </View>
+      )}
+      {previews && (
+        <View style={{ flexDirection: 'row', justifyContent: 'space-evenly' }}>
+          {(['Lock screen', 'Home screen'] as const).map((name, i) => (
+            <View key={name} style={{ gap: 6, alignItems: 'center' }}>
+              <Image
+                source={{ uri: previews[i] }}
+                accessibilityLabel={`${name} preview`}
+                style={{ width: width * 0.42, height: width * 0.42 * (Math.max(width, height) / width), borderRadius: 14 }}
+                resizeMode="cover"
+              />
+              <Text style={styles.dim}>{name}</Text>
+            </View>
+          ))}
+        </View>
       )}
       <Button title={status?.enabled ? 'Turn off hourly wallpaper' : 'Set as wallpaper, change every hour'} onPress={toggle} />
       {(error || status?.error) && <Text style={[styles.text, { color: colors.error }]}>{error || status?.error}</Text>}

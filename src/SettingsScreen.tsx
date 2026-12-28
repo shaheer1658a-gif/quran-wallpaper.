@@ -30,6 +30,10 @@ export function SettingsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      <Choices label="Lock screen shows" value={settings.lockContent} onChange={(lockContent) => set({ lockContent })}
+        options={[['dua', 'Dua'], ['verse', 'Verse'], ['plain', 'Background only'], ['off', 'Leave unchanged']]} />
+      <Choices label="Home screen shows" value={settings.homeContent} onChange={(homeContent) => set({ homeContent })}
+        options={[['plain', 'Background only'], ['verse', 'Verse'], ['dua', 'Dua']]} />
       <Choices label="Background" value={settings.background} onChange={(background) => set({ background })}
         options={[['rotate', 'Change hourly'], ['emerald', 'Emerald arch'], ['night', 'Night'], ['maroon', 'Maroon'], ['teal', 'Teal arch'], ['charcoal', 'Charcoal']]} />
       <Choices label="Text position" value={settings.position} onChange={(position) => set({ position })}
@@ -40,8 +44,6 @@ export function SettingsScreen() {
         onChange={(showTranslation) => set({ showTranslation })} />
       <Choices label="Verse order" value={settings.shuffle} onChange={(shuffle) => set({ shuffle })}
         options={[[true, 'Mixed'], [false, 'In order']]} />
-      <Choices label="Also change lock screen" value={settings.lockScreen} options={yesNo}
-        onChange={(lockScreen) => set({ lockScreen })} />
       <Choices label="Exact hourly timing (uses a little more battery)" value={settings.exact} options={yesNo}
         onChange={(exact) => set({ exact })} />
       {settings.exact && !canExact && (
@@ -54,7 +56,8 @@ export function SettingsScreen() {
       </View>
       <Button title="Ad privacy choices" onPress={() => AdsConsent.showPrivacyOptionsForm().catch(() => {})} />
       <Text style={styles.dim}>
-        Very long verses are left out of the wallpaper so text stays readable. All verses are in the Quran tab.
+        The Qibla direction is worked out on your phone from your location.
+        {'\n\n'}Very long verses are left out of the wallpaper so text stays readable. All verses are in the Quran tab.
         {'\n\n'}Arabic text: Uthmani script via QuranEnc.com (quran-json), cross-checked with a King Fahd Complex edition.
         English: Marmaduke Pickthall, via Tanzil.net. Recitation: Mahmoud Khalil Al-Husary via EveryAyah.com.
         Font: Amiri Quran (SIL Open Font License).

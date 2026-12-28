@@ -35,6 +35,12 @@ object QuranData {
     }
   }
 
+  fun duas(context: Context): List<Verse> = VersePicker.DUAS.map { (surah, ayah) ->
+    val s = surahs(context).getJSONObject(surah - 1)
+    val a = s.getJSONArray("ayahs").getJSONArray(ayah - 1)
+    Verse(surah, ayah, s.getString("name"), a.getString(0), a.getString(1))
+  }
+
   private var short: List<Verse>? = null
 
   @Synchronized

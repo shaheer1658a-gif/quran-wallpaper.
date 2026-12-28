@@ -11,6 +11,10 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 
+private fun Verse.toMap() = mapOf(
+  "arabic" to arabic, "english" to english, "reference" to "$surahName $surah:$ayah"
+)
+
 class QuranWallpaperModule : Module() {
   private val context: Context
     get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
@@ -20,6 +24,7 @@ class QuranWallpaperModule : Module() {
 
     AsyncFunction("getSurahs") { QuranData.surahList(context) }
     AsyncFunction("getSurah") { number: Int -> QuranData.surah(context, number) }
+    AsyncFunction("getDuas") { QuranData.duas(context).map { it.toMap() } }
     AsyncFunction("getSettings") { Prefs.toMap(context) }
 
     AsyncFunction("setSettings") { values: Map<String, Any?> ->
@@ -50,15 +55,16 @@ class QuranWallpaperModule : Module() {
         "error" to p.getString("lastError", null),
         "history" to (p.getString("history", "") ?: ""),
         "canExact" to Changer.canExact(context),
+        "dua" to Changer.currentDua(context).toMap(),
         "reference" to "${verse.surahName} ${verse.surah}:${verse.ayah}"
       )
     }
 
-    AsyncFunction("renderPreview") {
+    AsyncFunction("renderPreview") { screen: String ->
       val dir = File(context.cacheDir, "preview").apply { mkdirs() }
-      dir.listFiles()?.forEach { it.delete() }
-      val file = File(dir, "preview-${System.currentTimeMillis()}.jpg")
-      val bitmap = Renderer.render(context, Changer.currentVerse(context), Changer.currentHour())
+      dir.listFiles()?.filter { it.name.startsWith(screen) }?.forEach { it.delete() }
+      val file = File(dir, "$screen-${System.currentTimeMillis()}.jpg")
+      val bitmap = Changer.render(context, screen == "lock")
       file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
       bitmap.recycle()
       Uri.fromFile(file).toString()

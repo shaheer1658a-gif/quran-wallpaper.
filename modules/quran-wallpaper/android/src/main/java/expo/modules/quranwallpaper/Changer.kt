@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
 import java.util.TimeZone
@@ -21,6 +22,25 @@ object Changer {
     val verses = QuranData.wallpaperVerses(context)
     val i = VersePicker.index(hour, p.getLong("startHour", hour), verses.size, p.getBoolean("shuffle", true))
     return verses[i]
+  }
+
+  fun currentDua(context: Context): Verse {
+    val duas = QuranData.duas(context)
+    val shuffle = Prefs.of(context).getBoolean("shuffle", true)
+    return duas[VersePicker.index(currentHour(), 0, duas.size, shuffle)]
+  }
+
+  /** The text for "verse" or "dua"; null for a plain background. */
+  private fun textFor(context: Context, content: String): Verse? = when (content) {
+    "verse" -> currentVerse(context)
+    "dua" -> currentDua(context)
+    else -> null
+  }
+
+  fun render(context: Context, lock: Boolean): Bitmap {
+    val settings = Prefs.toMap(context)
+    val content = settings[if (lock) "lockContent" else "homeContent"] as String
+    return Renderer.render(context, textFor(context, content), currentHour(), lock, content == "dua")
   }
 
   fun enable(context: Context) {
@@ -43,15 +63,22 @@ object Changer {
     try {
       val manager = WallpaperManager.getInstance(context)
       check(manager.isWallpaperSupported && manager.isSetWallpaperAllowed) { "This device does not allow changing the wallpaper" }
-      val verse = currentVerse(context)
-      val bitmap = Renderer.render(context, verse, hour)
-      var which = WallpaperManager.FLAG_SYSTEM
-      if (p.getBoolean("lockScreen", false)) which = which or WallpaperManager.FLAG_LOCK
-      try {
-        manager.setBitmap(bitmap, null, true, which)
-      } finally {
-        bitmap.recycle()
+      val settings = Prefs.toMap(context)
+      val lockContent = settings["lockContent"] as String
+      // Home and lock screen are drawn and set separately, one bitmap in memory at a time.
+      val targets = mutableListOf(false to WallpaperManager.FLAG_SYSTEM)
+      if (lockContent != "off") targets.add(true to WallpaperManager.FLAG_LOCK)
+      for ((lock, flag) in targets) {
+        val bitmap = render(context, lock)
+        try {
+          manager.setBitmap(bitmap, null, true, flag)
+        } finally {
+          bitmap.recycle()
+        }
       }
+      val verse = textFor(context, lockContent)
+        ?: textFor(context, settings["homeContent"] as String)
+        ?: currentVerse(context)
       val entry = "${System.currentTimeMillis()},${verse.surah}:${verse.ayah}"
       val history = (listOf(entry) + (p.getString("history", "") ?: "").split(";").filter { it.isNotEmpty() }).take(24)
       p.edit().putLong("lastHour", hour).putString("history", history.joinToString(";")).remove("lastError").apply()
